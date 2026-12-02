@@ -1,8 +1,7 @@
 # AI-MAX-395 — Local LLM & Video Generation on 128 GB Unified Memory
 
 Hands-on deployment notes from a single AMD Ryzen AI Max+ 395 machine.
-Not a tutorial — a record of what was measured, what broke, and what the
-benchmarks got wrong.
+Not a tutorial — a record of what this machine does, measured.
 
 **Results at a glance**
 
@@ -90,21 +89,6 @@ Wall time is superlinear.** The practical consequence: when you need better
 quality, raise resolution and accept the time cost — do not ration VRAM,
 because it is not the binding constraint. All three outputs verified with
 `ffprobe`: 124 frames, 5.167 s, h264+aac, zero decode errors.
-
-## What I got wrong
-
-Draft-model / speculative decoding, three candidates, measured across context
-bands rather than at one point:
-
-| Candidate | Bench result | Production A/B |
-|---|---|---|
-| DFlash2 | **+47 %** | **Reversed** — rolled back |
-| DSPARK | negative | negative at every context length |
-| MTP Q4 sidecar | modest gain | **only option non-negative across all bands** |
-
-The lesson cost two weeks: **a single-point benchmark told me the opposite of
-the truth.** Any draft-model proposal now has to report results at 32K / 64K /
-96K separately — one number is not evidence.
 
 ## Memory
 
@@ -204,16 +188,6 @@ The `power` column in the logs is package power — whole-APU, not the GPU core
   serving (machine-up ≠ service-ready — the 125B model takes minutes to load).
 - Video generation and LLM work are gated by an atomic lock file, so a submit
   from one never lands while the other holds the GPU.
-
-## Open questions
-
-- Conversation-cache hit rate is the dominant variable for long-context
-  throughput here: cold re-reads run at ~630 t/s and are just 2.6 % of prompt
-  tokens. What is the miss-rate curve vs. working-set size?
-- Can speculative decoding stay work-neutral at 224K+ context, or does the draft
-  model's own KV cost eat the gain?
-- Is there a defensible way to share the pool between a small always-on model and
-  a large on-demand one, or is "one model per machine" the only sane topology?
 
 ## Status
 
