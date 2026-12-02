@@ -6,11 +6,12 @@ benchmarks got wrong.
 
 **Results at a glance**
 
-- **125B MoE (Q6_K_XL) on 128 GB unified memory**: 34.9–36.9 t/s median
-  generation, 169 GB resident, 262K context, 10 h 44 m continuous with zero
-  restarts, −4~6 % degradation at 224K+.
-- **Two-model setup**: a 125B MoE for long context, a 27B Q8 for coding at
-  13.6 t/s. One model at a time — concurrency on this box is a bandwidth
+- **Hy4-Flash SQ-128 on 128 GB unified memory**: 34.8 t/s median generation
+  across 3,432 agent replies (P10–P90 28.5–45.0), 320K context, 298K peak
+  prompt, flat from 32K to 256K (32.2–34.8 t/s), 8 days with zero OOM and
+  zero tracebacks.
+- **Two-model setup**: a 125B-class MoE for long context, a 27B Q8 for coding
+  at 13.2 t/s. One model at a time — concurrency on this box is a bandwidth
   problem, not a scheduling one.
 - **Video (MiniMax H3)**: VRAM peak is flat at 52.2–53.3 GiB across a 2.25×
   pixel-area range; wall time grows superlinearly.
@@ -31,10 +32,10 @@ benchmarks got wrong.
 | Backend | ROCm / HIP, target `gfx1151` |
 | OS | Ubuntu, kernel with `amdgpu` GTT exposed |
 
-The point of this machine is that CPU and GPU share one pool. A 125B MoE
-model at Q6_K_XL is ~169 GB on disk; it runs because weights stream from
-NVMe into the same memory the iGPU reads from — no PCIe copy, no discrete
-VRAM ceiling.
+The point of this machine is that CPU and GPU share one pool. Hy4-Flash SQ-128
+is 182 GB on disk (113.6 GB trunk + 67.6 GB Engram); the trunk stays resident
+while the Engram table pages from NVMe into the same memory the iGPU reads
+from — no PCIe copy, no discrete VRAM ceiling.
 
 That is also its limit.
 
@@ -54,8 +55,8 @@ which enforces the same conclusion at the OS level: only one can be up.
 
 | Backend | Model | Role |
 |---|---|---|
-| **Strata** v0.2.11 | Qwen3.8-Flash-Next UD-Q6_K_XL — 125B MoE, 169 GB, 262K ctx | long-context work |
-| **llama.cpp** v0.9.0 | Qwen3.8-27B UD-Q8_K_XL + MTP Q4 draft | coding default |
+| **Strata** `strata-hy4` 0.1.67 | Hy4-Flash SQ-128 — 125B-class MoE, 182 GB, 320K ctx, SSD conversation cache | long-context work |
+| **llama.cpp** v1.0.0 | Qwen3.8-27B UD-Q8_K_XL + MTP Q4 draft | coding default |
 | **ComfyUI** | MiniMax H3 — FastH3 v2 (8-step distill) / Ref2VA (20-step) | video generation |
 
 Switching backends means changing which unit auto-starts, then rebooting:
@@ -68,8 +69,8 @@ configured for one primary mode, and the other two are scheduled windows.
 
 | Backend | Model | Median TG | Notes |
 |---|---|---|---|
-| Strata | Flash-Next 125B MoE Q6 | **34.9–36.9 t/s** | −4~6 % degradation at 224K+ context; 10 h 44 m uptime, zero restarts |
-| llama.cpp | Qwen3.8-27B Q8 + MTP | **13.6 t/s** | On >100K-token sessions, actual prefill median is only **592 tokens** |
+| Strata | Hy4-Flash SQ-128 | **34.8 t/s** | P10–P90 28.5–45.0 over 3,432 replies; long replies (≥1k tokens) 30.8; flat 32.2–34.8 from 32K to 256K |
+| llama.cpp | Qwen3.8-27B Q8 + MTP | **13.2 t/s** | On >100K-token sessions, actual prefill median is only **592 tokens** |
 
 The 27B number looks low until you look at the second column: most agentic
 coding turns only prefill a few hundred new tokens because the prompt cache
@@ -107,12 +108,12 @@ the truth.** Any draft-model proposal now has to report results at 32K / 64K /
 
 ## Memory
 
-- Strata leaves `MemAvailable` pinned at **~0.4 GiB** while running. This is a
-  designed steady state (resident budget + expert cache are sized to consume
-  almost everything), **not a leak**. It does mean no other process may allocate
-  meaningfully during an LLM session.
-- Key flags that produce that state: `--resident-budget-gib 43`,
-  `--expert-cache 13000`, `--mmap-experts`, `--vram-reserve-mib 700`.
+- Hy4-Flash leaves ~3 GiB available while serving: 113.6 GB of weights stay
+  resident, the Engram table pages from NVMe, and the conversation cache holds
+  240 GiB on SSD. Designed steady state, **not a leak** — no other process may
+  allocate meaningfully during an LLM session.
+- Key flags: `HY4_KV_HOST=1`, `--max-context 327680`,
+  `--conversation-cache-gib 240`.
 
 ## Thermals: recirculation, not dissipation
 
@@ -195,9 +196,9 @@ The `power` column in the logs is package power — whole-APU, not the GPU core
 
 ## Setup notes
 
-- ROCm built from source for `gfx1151`; stock packages did not cover this target
-  at the time. A tuned `hipBLASLt` table made a measurable difference and is
-  worth generating per-machine.
+- llama.cpp is built from source against ROCm 7.14.1 for `gfx1151`; Hy4 ships as
+  a prebuilt portable engine. A tuned `hipBLASLt` table made a measurable
+  difference and is worth generating per-machine.
 - Each backend runs as its own systemd unit; a small switch script flips the
   auto-start target, reboots, then polls until the service port is actually
   serving (machine-up ≠ service-ready — the 125B model takes minutes to load).
@@ -206,8 +207,9 @@ The `power` column in the logs is package power — whole-APU, not the GPU core
 
 ## Open questions
 
-- Expert-cache hit rate is the dominant variable for 125B MoE throughput on this
-  box. What is the actual curve vs. cache size? I have one data point, not a curve.
+- Conversation-cache hit rate is the dominant variable for long-context
+  throughput here: cold re-reads run at ~630 t/s and are just 2.6 % of prompt
+  tokens. What is the miss-rate curve vs. working-set size?
 - Can speculative decoding stay work-neutral at 224K+ context, or does the draft
   model's own KV cost eat the gain?
 - Is there a defensible way to share the pool between a small always-on model and
@@ -218,11 +220,6 @@ The `power` column in the logs is package power — whole-APU, not the GPU core
 Personal research setup. Numbers above are from this specific unit, this ROCm
 build, these model quants. Treat them as a data point, not a benchmark suite.
 
-> **Update 2026-11-24:** the Flash-Next Q6 model described above has been retired
-> from the machine. The current LLM backend is **Hy4-Flash SQ-128** (`strata-hy4`
-> 0.1.67) at 320k context (native 1M, memory-bound) with host-side KV and an SSD
-> conversation cache; llama.cpp is now v1.0.0 for the 27B Q8 fallback. The measurements above remain
-> a valid record of the Flash-Next setup, but no longer describe the current
-> configuration. On thermals: 14,104 is the count of **full-load** samples and
-> 37,013 is the **total** samples in the same 25-day window (2026-10-17 – 11-11);
-> both come from the same recomputation, not different vintages.
+> **On thermals:** 14,104 is the count of **full-load** samples and 37,013 is
+> the **total** samples in the same 25-day window (2026-10-17 – 11-11); both
+> come from the same recomputation.
