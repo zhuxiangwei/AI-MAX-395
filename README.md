@@ -9,7 +9,9 @@ Not a tutorial — a record of what this machine does, measured.
   across 3,432 agent replies (P10–P90 28.5–45.0), 320K context, 298K peak
   prompt, flat from 32K to 256K (32.2–34.8 t/s), 8 days with zero OOM and
   zero tracebacks.
-- **Two-model setup**: a 125B-class MoE for long context, a 27B Q8 for coding
+- **Four-model setup**: Qwen4-35B-A3B (MoE, 1M ctx) for daily agent coding at
+  28.5 t/s, Hy4-Flash SQ-128 (125B MoE) for long context, Inkling 2 Mini for
+  single-pass long documents, and Qwen3.8-27B Q8 as a vision/control baseline
   at 13.2 t/s. One model at a time — concurrency on this box is a bandwidth
   problem, not a scheduling one.
 - **Video (MiniMax H3)**: VRAM peak is flat at 52.2–53.3 GiB across a 2.25×
@@ -50,17 +52,19 @@ problem.** Scaling means more machines, each running one model — not a bigger
 machine running several. Both LLM backends also bind port 8080 by default,
 which enforces the same conclusion at the OS level: only one can be up.
 
-## Three backends, mutually exclusive
+## Four services, mutually exclusive
 
 | Backend | Model | Role |
 |---|---|---|
+| **llama.cpp** v1.1.1 | Qwen4-35B-A3B UD-Q8_K_XL (MoE, 1M ctx, 3B active) + Qwen3.8-27B UD-Q8_K_XL (Dense VLM) + MTP drafts | daily agent coding / vision & control baseline |
 | **Strata** `strata-hy4` 0.1.67 | Hy4-Flash SQ-128 — 125B-class MoE, 182 GB, 320K ctx, SSD conversation cache | long-context work |
-| **llama.cpp** v1.0.0 | Qwen3.8-27B UD-Q8_K_XL + MTP Q4 draft | coding default |
+| **Strata** `strata-inkling` 0.1.73 | Inkling 2 Mini SQ-20 — 256K ctx, DFlash2 draft | single-pass long documents |
 | **ComfyUI** | MiniMax H3 — FastH3 v2 (8-step distill) / Ref2VA (20-step) | video generation |
 
-Switching backends means changing which unit auto-starts, then rebooting:
-**~2 min 50 s per switch**, and any in-flight session dies. So the machine is
-configured for one primary mode, and the other two are scheduled windows.
+Switching services means changing which unit auto-starts, then rebooting:
+**~27–55 s per switch** for llama.cpp (up to ~2 min 50 s for the big Strata
+models), and any in-flight session dies. So the machine is configured for one
+primary mode, and the others are scheduled windows.
 
 ## What I measured
 
@@ -68,13 +72,16 @@ configured for one primary mode, and the other two are scheduled windows.
 
 | Backend | Model | Median TG | Notes |
 |---|---|---|---|
+| llama.cpp | Qwen4-35B-A3B Q8 (MoE) | **28.5 t/s** | 280 requests, 165K peak ctx, −29% from 0–32K to 128–200K; 1M native context |
 | Strata | Hy4-Flash SQ-128 | **34.8 t/s** | P10–P90 28.5–45.0 over 3,432 replies; long replies (≥1k tokens) 30.8; flat 32.2–34.8 from 32K to 256K |
-| llama.cpp | Qwen3.8-27B Q8 + MTP | **13.2 t/s** | On >100K-token sessions, actual prefill median is only **592 tokens** |
+| Strata | Inkling 2 Mini SQ-20 | **20.3 t/s** | 628 requests, 97K median ctx; prefill is the fastest here but 160K+ cold reads are very slow |
+| llama.cpp | Qwen3.8-27B Q8 (Dense) | **13.2 t/s** | 2,376 tasks; prefill median only ~1.2K incremental tokens on >100K sessions |
 
-The 27B number looks low until you look at the second column: most agentic
-coding turns only prefill a few hundred new tokens because the prompt cache
-carries the rest. **Throughput per second is the wrong metric for agentic use —
-tokens-per-turn-latency is.**
+The Dense 27B number looks low until you look at the prompt cache: most agentic
+coding turns only prefill a few hundred new tokens because the slot-internal KV
+prefix reuse carries the rest (LCP similarity median 0.998, zero truncation
+across a 19-hour / 546-task session). **Throughput per second is the wrong metric
+for agentic use — tokens-per-turn-latency is.**
 
 ### Video generation (MiniMax H3, 124 frames, 8 steps)
 
