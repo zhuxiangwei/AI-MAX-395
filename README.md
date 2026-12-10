@@ -54,7 +54,7 @@ machine running several. Both LLM backends also bind port 8080 by default,
 which enforces the same conclusion at the OS level: only one can be up.
 
 **Two endpoints, one port.** Every LLM backend binds `0.0.0.0:8080`, reachable
-both on the LAN (`http://192.168.3.123:8080/v1`, low latency, used at home) and
+both on the LAN (`http://192.168.x.x:8080/v1`, low latency, used at home) and
 over the public tunnel (`https://dashenzhiyan.com/v1`, ~1 Mbps, used away).
 The cloud path is nginx `proxy_pass 127.0.0.1:8080` over an SSH reverse tunnel
 (`-R 8080:127.0.0.1:8080`). OpenCode keeps two parallel providers —
