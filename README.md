@@ -11,7 +11,9 @@ Not a tutorial — a record of what this machine does, measured.
   zero tracebacks.
 - **Four-model setup**: Qwen4-35B-A3B (MoE, 1M ctx) for daily agent coding at
   28.5 t/s, Hy4-Flash SQ-128 (125B MoE) for long context, Inkling 2 Mini for
-  single-pass long documents, and Qwen3.8-27B Q8 as a vision/control baseline
+  single-pass long documents, and Qwen3.8-27B Q8 as a vision/control baseline.
+  The 35B daily driver is BF16 (Q8 retired); throughput and quality were
+  measured head-to-head on identical prompts.
   at 13.2 t/s. One model at a time — concurrency on this box is a bandwidth
   problem, not a scheduling one.
 - **Video (MiniMax H3)**: VRAM peak is flat at 52.2–53.3 GiB across a 2.25×
@@ -56,7 +58,7 @@ which enforces the same conclusion at the OS level: only one can be up.
 
 | Backend | Model | Role |
 |---|---|---|
-| **llama.cpp** v1.1.1 | Qwen4-35B-A3B UD-Q8_K_XL (MoE, 1M ctx, 3B active) + Qwen3.8-27B UD-Q8_K_XL (Dense VLM) + MTP drafts | daily agent coding / vision & control baseline |
+| **llama.cpp** v1.1.1 | Qwen4-35B-A3B BF16 (MoE, 512K ctx, 3B active) + Qwen3.8-27B UD-Q8_K XL (Dense VLM, BF16 projector) + MTP drafts | daily agent coding / vision & control baseline |
 | **Strata** `strata-hy4` 0.1.67 | Hy4-Flash SQ-128 — 125B-class MoE, 182 GB, 320K ctx, SSD conversation cache | long-context work |
 | **Strata** `strata-inkling` 0.1.73 | Inkling 2 Mini SQ-20 — 256K ctx, DFlash2 draft | single-pass long documents |
 | **ComfyUI** | MiniMax H3 — FastH3 v2 (8-step distill) / Ref2VA (20-step) | video generation |
@@ -72,10 +74,10 @@ primary mode, and the others are scheduled windows.
 
 | Backend | Model | Median TG | Notes |
 |---|---|---|---|
-| llama.cpp | Qwen4-35B-A3B Q8 (MoE) | **28.5 t/s** | 280 requests, 165K peak ctx, −29% from 0–32K to 128–200K; 1M native context |
+| llama.cpp | Qwen4-35B-A3B BF16 (MoE) | **28.2 t/s** at 0–50K, **13.8** at 448K | 327 tasks, ctx to 447,550 (85% of 512K), −51% end-to-end, zero truncation; 255k generated tokens, MTP 0.69–0.77 stable. Q8 baseline was 38–41→10.2 t/s over 650K (−75%), retired. |
 | Strata | Hy4-Flash SQ-128 | **34.8 t/s** | P10–P90 28.5–45.0 over 3,432 replies; long replies (≥1k tokens) 30.8; flat 32.2–34.8 from 32K to 256K |
 | Strata | Inkling 2 Mini SQ-20 | **20.3 t/s** | 628 requests, 97K median ctx; prefill is the fastest here but 160K+ cold reads are very slow |
-| llama.cpp | Qwen3.8-27B Q8 (Dense) | **13.2 t/s** | 2,376 tasks; prefill median only ~1.2K incremental tokens on >100K sessions |
+| llama.cpp | Qwen3.8-27B Q8 + BF16 projector | **13.2 t/s** | 2,376 tasks; prefill median only ~1.2K incremental tokens on >100K sessions |
 
 The Dense 27B number looks low until you look at the prompt cache: most agentic
 coding turns only prefill a few hundred new tokens because the slot-internal KV
