@@ -53,6 +53,16 @@ problem.** Scaling means more machines, each running one model — not a bigger
 machine running several. Both LLM backends also bind port 8080 by default,
 which enforces the same conclusion at the OS level: only one can be up.
 
+**Two endpoints, one port.** Every LLM backend binds `0.0.0.0:8080`, reachable
+both on the LAN (`http://192.168.3.123:8080/v1`, low latency, used at home) and
+over the public tunnel (`https://dashenzhiyan.com/v1`, ~1 Mbps, used away).
+The cloud path is nginx `proxy_pass 127.0.0.1:8080` over an SSH reverse tunnel
+(`-R 8080:127.0.0.1:8080`). OpenCode keeps two parallel providers —
+`local-llm` (public) and `local-llm-lan` (LAN) — with identical model lists;
+switch with `/models` or `-m local-llm-lan/<model>`. The public tunnel points
+at loopback, so binding `0.0.0.0` does not break it, and both strata configs
+carry an api_key (which disables strata's Host/DNS-rebinding check).
+
 ## Four services, mutually exclusive
 
 | Backend | Model | Role |
