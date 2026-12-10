@@ -58,8 +58,8 @@ both on the LAN (`http://192.168.x.x:8080/v1`, low latency, used at home) and
 over the public tunnel (`https://dashenzhiyan.com/v1`, ~1 Mbps, used away).
 The cloud path is nginx `proxy_pass 127.0.0.1:8080` over an SSH reverse tunnel
 (`-R 8080:127.0.0.1:8080`). OpenCode keeps two parallel providers —
-`local-llm` (public) and `local-llm-lan` (LAN) — with identical model lists;
-switch with `/models` or `-m local-llm-lan/<model>`. The public tunnel points
+`wan-llm` (public, name 外网) and `lan-llm` (LAN, name 内网) — with identical model lists;
+switch with `/models` or `-m lan-llm/<model>`. The public tunnel points
 at loopback, so binding `0.0.0.0` does not break it, and both strata configs
 carry an api_key (which disables strata's Host/DNS-rebinding check).
 
