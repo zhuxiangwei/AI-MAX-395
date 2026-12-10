@@ -9,13 +9,12 @@ Not a tutorial — a record of what this machine does, measured.
   across 3,432 agent replies (P10–P90 28.5–45.0), 320K context, 298K peak
   prompt, flat from 32K to 256K (32.2–34.8 t/s), 8 days with zero OOM and
   zero tracebacks.
-- **Four-model setup**: Qwen4-35B-A3B (MoE, 1M ctx) for daily agent coding at
-  28.5 t/s, Hy4-Flash SQ-128 (125B MoE) for long context, Inkling 2 Mini for
+- **Four-model setup**: Qwen4-35B-A3B (MoE, 512K ctx) for daily agent coding at
+  28.2 t/s, Hy4-Flash SQ-128 (125B MoE) for long context, Inkling 2 Mini for
   single-pass long documents, and Qwen3.8-27B Q8 as a vision/control baseline.
   The 35B daily driver is BF16 (Q8 retired); throughput and quality were
-  measured head-to-head on identical prompts.
-  at 13.2 t/s. One model at a time — concurrency on this box is a bandwidth
-  problem, not a scheduling one.
+  measured head-to-head on identical prompts. One model at a time —
+  concurrency on this box is a bandwidth problem, not a scheduling one.
 - **Video (MiniMax H3)**: VRAM peak is flat at 52.2–53.3 GiB across a 2.25×
   pixel-area range; wall time grows superlinearly.
 - **Thermals**: 25 days of continuous operation, 14,104 full-load samples,
