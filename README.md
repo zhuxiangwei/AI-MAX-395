@@ -11,7 +11,7 @@ Not a tutorial — a record of what this machine does, measured.
   zero tracebacks.
 - **Four-model setup**: Qwen4-35B-A3B (MoE, 512K ctx) for daily agent coding at
   28.2 t/s, Hy4-Flash SQ-128 (125B MoE) for long context, Inkling 2 Mini for
-  single-pass long documents, and Qwen3.8-27B Q8 as a vision/control baseline.
+  single-pass long documents (with images), and Qwen3.8-27B Q8 as a vision/control baseline.
   The 35B daily driver is BF16 (Q8 retired); throughput and quality were
   measured head-to-head on identical prompts. One model at a time —
   concurrency on this box is a bandwidth problem, not a scheduling one.
@@ -55,7 +55,7 @@ which enforces the same conclusion at the OS level: only one can be up.
 
 **Two endpoints, one port.** Every LLM backend binds `0.0.0.0:8080`, reachable
 both on the LAN (`http://192.168.x.x:8080/v1`, low latency, used at home) and
-over the public tunnel (`https://dashenzhiyan.com/v1`, ~1 Mbps, used away).
+over the public tunnel (`https://lezhongyou.com/v1`, ~6.75 Mbps, used away).
 The cloud path is nginx `proxy_pass 127.0.0.1:8080` over an SSH reverse tunnel
 (`-R 8080:127.0.0.1:8080`). OpenCode keeps two parallel providers —
 `wan-llm` (public, name 外网) and `lan-llm` (LAN, name 内网) — with identical model lists;
@@ -69,7 +69,7 @@ carry an api_key (which disables strata's Host/DNS-rebinding check).
 |---|---|---|
 | **llama.cpp** v1.1.1 | Qwen4-35B-A3B BF16 (MoE, 512K ctx, 3B active) + Qwen3.8-27B UD-Q8_K XL (Dense VLM, BF16 projector) + MTP drafts | daily agent coding / vision & control baseline |
 | **Strata** `strata-hy4` 0.1.67 | Hy4-Flash SQ-128 — 125B-class MoE, 182 GB, 320K ctx, SSD conversation cache | long-context work |
-| **Strata** `strata-inkling` 0.1.73 | Inkling 2 Mini SQ-20 — 256K ctx, DFlash2 draft | single-pass long documents |
+| **Strata** `strata-inkling` 0.1.73 | Inkling 2 Mini SQ-20 — 256K ctx, DFlash2 draft, Vision-v2 images | single-pass long documents |
 | **ComfyUI** | MiniMax H3 — FastH3 v2 (8-step distill) / Ref2VA (20-step) | video generation |
 
 Switching services means changing which unit auto-starts, then rebooting:
