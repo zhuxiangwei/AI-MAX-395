@@ -65,6 +65,19 @@ Practical consequences:
 | **Hy4.1-Flash Q4_K_M**, Strata @512K | Production baseline pending | Replaces retired Hy4-Flash SQ-128; old numbers do not apply |
 | **Qwen3.8-27B Q8**, llama.cpp @256K | Median **13.23 t/s** over 2,376 tasks; MTP acceptance 0.65 | 19h single session: 546 tasks, zero truncation, LCP similarity 0.998 |
 
+**2026-12-28 same-prompt six-model run** (identical 391-character prompt + 1778×789 image, one full multi-turn agent session per model; excluded hy4.1-flash, first Inkling run, and the in-progress job). Memory = busy median (`MemTotal−MemAvailable`); prefill = first cold request; decode = pure decode, first request / session weighted. This is the current authoritative short-context comparison.
+
+| Model / backend | Memory GB (med / peak) | Prefill t/s (first cold) | Decode t/s (first / weighted) | TTFT | Peak prompt |
+|---|---:|---:|---:|---:|---:|
+| **Qwen4-35B-A3B Q8_K_XL**, Strata @1M | **92.1 / 92.1** | **1441.8** (8,579 / 5.95 s) | **66.4 / 66.1** | 5.95 s | 143,345 |
+| Inkling 2 Mini SQ-20, Strata @512K | **34.3 / 35.4** | 1393.3 (9,753 / 7 s) | ~42.5 / 18.5 | 7 s | 193,572 |
+| Mistral 5 Nano Ultra, Strata @1M | 65.2 / 68.1 | 1368.7 (8,212 / 6 s) | 41.8 / 42.6 | 6 s | 292,468 |
+| Qwen4-35B-A3B BF16, llama.cpp @320K | 123.5 / 124.2 | 390.2 (8,514 / 21.8 s) | 30.8 / 24.2 | 21.8 s | 16,023* |
+| Muse-Glimmer 1.5 30B Q8_0, Strata @512K | 45.3 / 45.3 | 465.9† (9,318 / 20 s) | 17.3 / 10.5 | 20 s | 93,260 |
+| Qwen3.8-27B Q8, llama.cpp @256K | 59.6 / 62.8 | 394.9 (8,651 / 21.9 s) | 17.3 / 12.4 | 21.9 s | 39,631* |
+
+\* llama.cpp periodic timing sample only. † Includes 13.05 s first-time vision encoding; ~1,331 t/s without it. Zero cancellations / truncations across all six; per-model repositories hold the full request, wall-clock and draft-acceptance figures.
+
 Throughput depends on context length and whether prefill is included. Compare models only at the same context and measurement basis; the detailed per-model repositories record the methodology.
 
 ### Video generation (MiniMax H3, 124 frames, 8 steps)
