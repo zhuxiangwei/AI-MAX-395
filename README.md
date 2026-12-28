@@ -8,7 +8,7 @@ Hands-on deployment notes from a single AMD Ryzen AI Max+ 395 machine. Not a tut
 
 ## Current deployment
 
-Seven mutually-exclusive systemd targets share one 128 GB unified-memory pool. Only one can run at a time; switching is a full reboot (27–55 s, returning all GTT to the kernel).
+Seven mutually-exclusive systemd targets share one 128 GB unified-memory pool. Only one can run at a time; switching is a full reboot (27–55 s).
 
 | Target | Engine | Model | Context | Vision |
 |---|---|---|---:|---|
