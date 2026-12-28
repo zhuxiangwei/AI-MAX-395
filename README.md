@@ -17,7 +17,7 @@ Seven mutually-exclusive systemd targets share one 128 GB unified-memory pool. O
 | `strata inkling` | Strata 0.2.44 / Control 0.1.96 / inkling 0.1.83 | Inkling 2 Mini SQ-20 + DFlash2 | 512K | ✅ |
 | `strata glimmer` | Strata 0.2.44 / Control 0.1.96 / glimmer 0.1.94 | Muse-Glimmer 1.5 30B Q8_0 + DFlash2 | 512K | ✅ |
 | `strata hy4` | Strata 0.2.44 / Control 0.1.96 / hy4 0.1.95 | Hy4.1-Flash Q4_K_M + DFly2.1 | 512K | ✅ |
-| `llamacpp` | llama.cpp v1.2.0 (`build-hip714-1.2.0`) | Qwen4-35B-A3B BF16 @ 320K / Qwen3.8-27B Q8 + MTP @ 256K | 320K / 256K | ✅ |
+| `llamacpp` | llama.cpp v1.2.0 (`build-hip714-1.2.0`) | Qwen4-35B-A3B BF16 @ 1M (lazy + 16G cache-ram) / Qwen3.8-27B Q8 + MTP @ 256K | 1M / 256K | ✅ |
 | `comfyui` | ComfyUI 0.50.0 | MiniMax H3 / FastH3 v2 video (+ H3-Image) | — | video |
 
 Each backend runs as its own user-level systemd unit; Strata targets are mutually conflicting and auto-start is switched explicitly. The machine is normally restarted after a switch because GTT is only fully returned by reboot.
@@ -121,7 +121,7 @@ Median temperature is identical across tiers; the lower power tier only shortens
 | Repository | Scope |
 |---|---|
 | [AI-MAX-395](https://github.com/zhuxiangwei/AI-MAX-395) | Overview, hardware, thermals, cross-model summary |
-| [AI-MAX-395-Qwen4-35B-A3B](https://github.com/zhuxiangwei/AI-MAX-395-Qwen4-35B-A3B) | Qwen4-35B-A3B dual tier: UD-Q8_K_XL on Strata @1M + BF16 on llama.cpp @320K |
+| [AI-MAX-395-Qwen4-35B-A3B](https://github.com/zhuxiangwei/AI-MAX-395-Qwen4-35B-A3B) | Qwen4-35B-A3B dual tier: UD-Q8_K_XL on Strata @1M + BF16 on llama.cpp @1M (lazy + cache-ram 16G) |
 | [AI-MAX-395-Mistral-5-Nano](https://github.com/zhuxiangwei/AI-MAX-395-Mistral-5-Nano) | Mistral 5 Nano Ultra on Strata @1M, DMTP5 + Vision |
 | [AI-MAX-395-Inkling2mini](https://github.com/zhuxiangwei/AI-MAX-395-Inkling2mini) | Inkling 2 Mini SQ-20 on Strata @512K, DFlash2 + Vision-v2 |
 | [AI-MAX-395-Muse-Glimmer-1.5-30B](https://github.com/zhuxiangwei/AI-MAX-395-Muse-Glimmer-1.5-30B) | Muse-Glimmer 1.5 30B Q8_0 on Strata @512K, DFlash2 + Vision |
