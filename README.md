@@ -58,7 +58,7 @@ Practical consequences:
 | Model / backend | Measured | Notes |
 |---|---|---|
 | **Qwen4-35B-A3B Q8_K_XL**, Strata @1M | A/B 4K→448K: prefill **1403→1128 t/s**, decode with MTP **59.1→49.3 t/s** | Same weights vs llama.cpp Q8: 987→274 and 40.6→14.2 t/s; 1M deployment uses 91 GiB, 33 GiB available |
-| **Qwen4-35B-A3B BF16**, llama.cpp @320K | 320K full-load ~**21.2 tok/s**; 512K-era single session: **28.2** (0–50K) → **13.8** (448K) t/s | Full-load fixed footprint 109.4 GiB; 0 failures/truncation over 327 tasks |
+| **Qwen4-35B-A3B BF16**, llama.cpp @1M (since 12-28, lazy + 16G cache-ram) | 320K full-load ~**21.2 tok/s** (historical); 512K-era single session: **28.2** (0–50K) → **13.8** (448K) t/s | Full-load fixed footprint 109.4 GiB; 0 failures/truncation over 327 tasks |
 | **Mistral 5 Nano Ultra**, Strata @1M | Short decode **30.0 t/s**; weighted **20.98 t/s** over 1,081 requests (512K period) | 464,148 tokens, 1 truncation; 1M state 62.2 GiB |
 | **Inkling 2 Mini SQ-20**, Strata @512K | Prefill **884 t/s**; 133k single-pass **TG 17.7**; weighted 15.92 / 11.98 | 160K+ cold reads can take hundreds of seconds; >130K prefer Qwen4 |
 | **Muse-Glimmer 1.5 30B Q8_0**, Strata @512K | Weighted **8.71 t/s** (first long session); decode 13–25 → 6–9 t/s | Constant **40.8 GB** memory — the low-footprint option |
@@ -72,7 +72,7 @@ Practical consequences:
 | **Qwen4-35B-A3B Q8_K_XL**, Strata @1M | **92.1 / 92.1** | **1441.8** (8,579 / 5.95 s) | **66.4 / 66.1** | 5.95 s | 143,345 |
 | Inkling 2 Mini SQ-20, Strata @512K | **34.3 / 35.4** | 1393.3 (9,753 / 7 s) | ~42.5 / 18.5 | 7 s | 193,572 |
 | Mistral 5 Nano Ultra, Strata @1M | 65.2 / 68.1 | 1368.7 (8,212 / 6 s) | 41.8 / 42.6 | 6 s | 292,468 |
-| Qwen4-35B-A3B BF16, llama.cpp @320K | 123.5 / 124.2 | 390.2 (8,514 / 21.8 s) | 30.8 / 24.2 | 21.8 s | 16,023* |
+| Qwen4-35B-A3B BF16, llama.cpp @320K (full-load, historical) | 123.5 / 124.2 | 390.2 (8,514 / 21.8 s) | 30.8 / 24.2 | 21.8 s | 16,023* |
 | Muse-Glimmer 1.5 30B Q8_0, Strata @512K | 45.3 / 45.3 | 465.9† (9,318 / 20 s) | 17.3 / 10.5 | 20 s | 93,260 |
 | Qwen3.8-27B Q8, llama.cpp @256K | 59.6 / 62.8 | 394.9 (8,651 / 21.9 s) | 17.3 / 12.4 | 21.9 s | 39,631* |
 
