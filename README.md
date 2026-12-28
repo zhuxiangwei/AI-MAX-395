@@ -2,7 +2,7 @@
 
 Hands-on deployment notes from a single AMD Ryzen AI Max+ 395 machine. Not a tutorial — a record of what this box actually runs, measured.
 
-**Current as of 2026-12-27.** This repository is the overview; per-model deployment configs, service units and detailed benchmarks live in the linked repositories below. Numbers are from this specific unit, ROCm build and model quants — treat them as a data point, not a benchmark suite.
+**Current as of 2026-12-28.** This repository is the overview; per-model deployment configs, service units and detailed benchmarks live in the linked repositories below. Numbers are from this specific unit, ROCm build and model quants — treat them as a data point, not a benchmark suite.
 
 ---
 
@@ -58,23 +58,23 @@ Practical consequences:
 | Model / backend | Measured | Notes |
 |---|---|---|
 | **Qwen4-35B-A3B Q8_K_XL**, Strata @1M | A/B 4K→448K: prefill **1403→1128 t/s**, decode with MTP **59.1→49.3 t/s** | Same weights vs llama.cpp Q8: 987→274 and 40.6→14.2 t/s; 1M deployment uses 91 GiB, 33 GiB available |
-| **Qwen4-35B-A3B BF16**, llama.cpp @1M (since 12-28, lazy + 16G cache-ram) | 320K full-load ~**21.2 tok/s** (historical); 1M lazy 12-28: **17.62→12.07 t/s** at 250–550K cumulative, **550,129** peak cumulative, 106.4/107.5 GB used RAM, 82 tasks / 231,440 gen, 0 truncations; 512K-era single session: **28.2** (0–50K) → **13.8** (448K) t/s | Full-load fixed footprint 109.4 GiB; 1M lazy single-gen max 20,209 (320K-era max **45,633**); 0 failures/truncation over 327 tasks (512K era) |
+| **Qwen4-35B-A3B BF16**, llama.cpp @1M (lazy + 16G cache-ram) | 250–550K cumulative **17.62→12.07 t/s**, **550,129** peak cumulative, 82 tasks / 231,440 gen, 0 truncations | 106.4/107.5 GB used RAM (~16.5 GB headroom); single-gen max 20,209 |
 | **Mistral 5 Nano Ultra**, Strata @1M | Short decode **30.0 t/s**; weighted **20.98 t/s** over 1,081 requests (512K period) | 464,148 tokens, 1 truncation; 1M state 62.2 GiB |
-| **Inkling 2 Mini SQ-20**, Strata @512K | Prefill **884 t/s**; 133k single-pass **TG 17.7**; weighted 15.92 / 11.98 | 160K+ cold reads can take hundreds of seconds; >130K prefer Qwen4 |
+| **Inkling 2 Mini SQ-20**, Strata @1M (512K-tier benchmark) | Prefill **884 t/s**; 133k single-pass **TG 17.7**; weighted 15.92 / 11.98 | 160K+ cold reads can take hundreds of seconds; >130K prefer Qwen4 |
 | **Muse-Glimmer 1.5 30B Q8_0**, Strata @512K | Weighted **8.71 t/s** (first long session); decode 13–25 → 6–9 t/s | Constant **40.8 GB** memory — the low-footprint option |
-| **Hy4.1-Flash Q4_K_M**, Strata @512K | Production baseline pending | Replaces retired Hy4-Flash SQ-128; old numbers do not apply |
+| **Hy4.1-Flash Q4_K_M**, Strata @512K | Production baseline pending | — |
 | **Qwen3.8-27B Q8**, llama.cpp @256K | Median **13.23 t/s** over 2,376 tasks; MTP acceptance 0.65 | 19h single session: 546 tasks, zero truncation, LCP similarity 0.998 |
 
-**2026-12-28 BF16 1M lazy long-session detail** (117 tasks / 382,482 generated tokens / 0 truncations across the day): median TG by cumulative context 250–300K **17.62** → 300–350K **17.59** → 350–400K **14.47** → 400–450K **15.20** → 450–500K **13.73** → 500–550K **12.07** t/s; sustained 550,129-token cumulative context with 106.4 GB median / 107.5 GB peak used RAM (~16.5 GB headroom), no swap growth. Single-generation max refreshed to **45,633** tokens (320K full-load era; 1M lazy tier max 20,209). The earlier <=400K safe-waterline estimate can be relaxed to ~550K.
+**1M lazy long-session TG by cumulative context**: 250–300K **17.62** → 300–350K **17.59** → 350–400K **14.47** → 400–450K **15.20** → 450–500K **13.73** → 500–550K **12.07** t/s; safe waterline ~550K. Single-generation max **45,633** (320K full-load tier), **20,209** (1M lazy tier).
 
-**2026-12-28 same-prompt six-model run** (identical 391-character prompt + 1778×789 image, one full multi-turn agent session per model; excluded hy4.1-flash, first Inkling run, and the in-progress job). Memory = busy median (`MemTotal−MemAvailable`); prefill = first cold request; decode = pure decode, first request / session weighted. This is the current authoritative short-context comparison.
+**Same-prompt six-model run** (identical 391-character prompt + 1778×789 image, one full multi-turn agent session per model). Memory = busy median (`MemTotal−MemAvailable`); prefill = first cold request; decode = pure decode, first request / session weighted.
 
 | Model / backend | Memory GB (med / peak) | Prefill t/s (first cold) | Decode t/s (first / weighted) | TTFT | Peak prompt |
 |---|---:|---:|---:|---:|---:|
 | **Qwen4-35B-A3B Q8_K_XL**, Strata @1M | **92.1 / 92.1** | **1441.8** (8,579 / 5.95 s) | **66.4 / 66.1** | 5.95 s | 143,345 |
 | Inkling 2 Mini SQ-20, Strata @512K | **34.3 / 35.4** | 1393.3 (9,753 / 7 s) | ~42.5 / 18.5 | 7 s | 193,572 |
 | Mistral 5 Nano Ultra, Strata @1M | 65.2 / 68.1 | 1368.7 (8,212 / 6 s) | 41.8 / 42.6 | 6 s | 292,468 |
-| Qwen4-35B-A3B BF16, llama.cpp @320K (full-load, historical) | 123.5 / 124.2 | 390.2 (8,514 / 21.8 s) | 30.8 / 24.2 | 21.8 s | 16,023* |
+| Qwen4-35B-A3B BF16, llama.cpp @320K (full-load tier) | 123.5 / 124.2 | 390.2 (8,514 / 21.8 s) | 30.8 / 24.2 | 21.8 s | 16,023* |
 | Muse-Glimmer 1.5 30B Q8_0, Strata @512K | 45.3 / 45.3 | 465.9† (9,318 / 20 s) | 17.3 / 10.5 | 20 s | 93,260 |
 | Qwen3.8-27B Q8, llama.cpp @256K | 59.6 / 62.8 | 394.9 (8,651 / 21.9 s) | 17.3 / 12.4 | 21.9 s | 39,631* |
 
