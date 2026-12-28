@@ -58,12 +58,14 @@ Practical consequences:
 | Model / backend | Measured | Notes |
 |---|---|---|
 | **Qwen4-35B-A3B Q8_K_XL**, Strata @1M | A/B 4K→448K: prefill **1403→1128 t/s**, decode with MTP **59.1→49.3 t/s** | Same weights vs llama.cpp Q8: 987→274 and 40.6→14.2 t/s; 1M deployment uses 91 GiB, 33 GiB available |
-| **Qwen4-35B-A3B BF16**, llama.cpp @1M (since 12-28, lazy + 16G cache-ram) | 320K full-load ~**21.2 tok/s** (historical); 512K-era single session: **28.2** (0–50K) → **13.8** (448K) t/s | Full-load fixed footprint 109.4 GiB; 0 failures/truncation over 327 tasks |
+| **Qwen4-35B-A3B BF16**, llama.cpp @1M (since 12-28, lazy + 16G cache-ram) | 320K full-load ~**21.2 tok/s** (historical); 1M lazy 12-28: **17.62→12.07 t/s** at 250–550K cumulative, **550,129** peak cumulative, 106.4/107.5 GB used RAM, 82 tasks / 231,440 gen, 0 truncations; 512K-era single session: **28.2** (0–50K) → **13.8** (448K) t/s | Full-load fixed footprint 109.4 GiB; 1M lazy single-gen max 20,209 (320K-era max **45,633**); 0 failures/truncation over 327 tasks (512K era) |
 | **Mistral 5 Nano Ultra**, Strata @1M | Short decode **30.0 t/s**; weighted **20.98 t/s** over 1,081 requests (512K period) | 464,148 tokens, 1 truncation; 1M state 62.2 GiB |
 | **Inkling 2 Mini SQ-20**, Strata @512K | Prefill **884 t/s**; 133k single-pass **TG 17.7**; weighted 15.92 / 11.98 | 160K+ cold reads can take hundreds of seconds; >130K prefer Qwen4 |
 | **Muse-Glimmer 1.5 30B Q8_0**, Strata @512K | Weighted **8.71 t/s** (first long session); decode 13–25 → 6–9 t/s | Constant **40.8 GB** memory — the low-footprint option |
 | **Hy4.1-Flash Q4_K_M**, Strata @512K | Production baseline pending | Replaces retired Hy4-Flash SQ-128; old numbers do not apply |
 | **Qwen3.8-27B Q8**, llama.cpp @256K | Median **13.23 t/s** over 2,376 tasks; MTP acceptance 0.65 | 19h single session: 546 tasks, zero truncation, LCP similarity 0.998 |
+
+**2026-12-28 BF16 1M lazy long-session detail** (117 tasks / 382,482 generated tokens / 0 truncations across the day): median TG by cumulative context 250–300K **17.62** → 300–350K **17.59** → 350–400K **14.47** → 400–450K **15.20** → 450–500K **13.73** → 500–550K **12.07** t/s; sustained 550,129-token cumulative context with 106.4 GB median / 107.5 GB peak used RAM (~16.5 GB headroom), no swap growth. Single-generation max refreshed to **45,633** tokens (320K full-load era; 1M lazy tier max 20,209). The earlier <=400K safe-waterline estimate can be relaxed to ~550K.
 
 **2026-12-28 same-prompt six-model run** (identical 391-character prompt + 1778×789 image, one full multi-turn agent session per model; excluded hy4.1-flash, first Inkling run, and the in-progress job). Memory = busy median (`MemTotal−MemAvailable`); prefill = first cold request; decode = pure decode, first request / session weighted. This is the current authoritative short-context comparison.
 
