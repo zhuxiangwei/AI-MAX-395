@@ -2,7 +2,7 @@
 
 Hands-on deployment notes from a single AMD Ryzen AI Max+ 395 machine. Not a tutorial — a record of what this box actually runs, measured.
 
-**Current as of 2026-12-28.** This repository is the overview; per-model deployment configs, service units and detailed benchmarks live in the linked repositories below. Numbers are from this specific unit, ROCm build and model quants. Treat them as a data point, not a benchmark suite.
+This repository is the overview; per-model deployment configs, service units and detailed benchmarks live in the linked repositories below. Numbers are from this specific unit, ROCm build and model quants.
 
 ---
 
@@ -12,11 +12,11 @@ Seven mutually-exclusive systemd targets share one 128 GB unified-memory pool. O
 
 | Target | Engine | Model | Context | Vision |
 |---|---|---|---:|---|
-| `strata qwen4`, default | Strata 0.2.44 / Control 0.1.96 / q4-lite 0.1.94 | Qwen4-35B-A3B UD-Q8_K_XL + MTP K=3 | 1M | ✅ |
-| `strata mistral` | Strata 0.2.44 / Control 0.1.96 / nemochonk 0.1.96 | Mistral 5 Nano Ultra + DMTP5 | 1M | ✅ |
-| `strata inkling` | Strata 0.2.44 / Control 0.1.96 / inkling 0.1.83 | Inkling 2 Mini SQ-20 + DFlash2 | 1M | ✅ |
-| `strata glimmer` | Strata 0.2.44 / Control 0.1.96 / glimmer 0.1.94 | Muse-Glimmer 1.5 30B Q8_0 + DFlash2 | 512K | ✅ |
-| `strata hy4` | Strata 0.2.44 / Control 0.1.96 / hy4 0.1.95 | Hy4.1-Flash Q4_K_M + DFly2.1 | 512K | ✅ |
+| `strata qwen4`, default | Strata 0.2.47 / Control 0.1.99 / q4-lite 0.1.99 | Qwen4-35B-A3B UD-Q8_K_XL + MTP K=3 | 1M | ✅ |
+| `strata mistral` | Strata 0.2.47 / Control 0.1.99 / nemochonk 0.1.99 | Mistral 5 Nano Ultra + DMTP5 | 1M | ✅ |
+| `strata inkling` | Strata 0.2.47 / Control 0.1.99 / inkling 0.1.99 | Inkling 2 Mini SQ-20 + DFlash2 | 1M | ✅ |
+| `strata glimmer` | Strata 0.2.47 / Control 0.1.99 / glimmer 0.1.99 | Muse-Glimmer 1.5 30B Q8_0 + DFlash2 | 512K | ✅ |
+| `strata hy4` | Strata 0.2.47 / Control 0.1.99 / hy4 0.1.99 | Hy4.1-Flash Q5_K_M + BF16 Engram + DFly2.1 | 512K | ✅ |
 | `llamacpp` | llama.cpp v1.2.0, `build-hip714-1.2.0` | Qwen4-35B-A3B BF16 @ 1M lazy + 16G cache-ram / Qwen3.8-27B Q8 + MTP @ 256K | 1M / 256K | ✅ |
 | `comfyui` | ComfyUI 0.50.0 | MiniMax H3 / FastH3 v2 video + H3-Image | — | video |
 
@@ -45,7 +45,7 @@ CPU and GPU share one memory pool. Once a large model is resident, memory bandwi
 Practical consequences:
 
 - The five Strata targets, llama.cpp and ComfyUI are mutually exclusive.
-- Switching requires a full reboot for clean GTT. ~27 s for llama.cpp, ~33 s for Inkling, up to ~2 min 50 s for large Strata models.
+- Switching requires a full reboot for clean GTT, 27–55 s.
 - ComfyUI and LLM work cannot overlap; video peak is ~50 GiB GTT.
 - Serving configs and switch scripts live in the per-model repositories; credentials and host-specific paths are kept out of these public repositories.
 
@@ -62,7 +62,7 @@ Practical consequences:
 | Mistral 5 Nano Ultra, Strata @1M | Short decode 30.0 t/s; weighted 20.98 t/s over 1,081 requests, 512K period | 464,148 tokens, 1 truncation. 1M state 62.2 GiB |
 | Inkling 2 Mini SQ-20, Strata @1M | Prefill 884 t/s; 133k single-pass TG 17.7; weighted 15.92 / 11.98 | Benchmark at 512K tier. 160K+ cold reads can take hundreds of seconds; >130K prefer Qwen4 |
 | Muse-Glimmer 1.5 30B Q8_0, Strata @512K | Weighted 8.71 t/s, first long session; decode 13–25 → 6–9 t/s | Constant 40.8 GB memory, the low-footprint option |
-| Hy4.1-Flash Q4_K_M, Strata @512K | Production baseline pending | — |
+| Hy4.1-Flash Q5_K_M, Strata @512K | Cold prefill 598 t/s at 515,314 tokens, 861 s TTFT; cached session 102.5 s; decode 55.48 t/s short context | 4-tier split VRAM 85.90 GB + CPU RAM 11.27 GB + SSD 8.21 GB; BF16 Engram SSD streaming; 3.5 GiB available, zero OOM |
 | Qwen3.8-27B Q8, llama.cpp @256K | Median 13.23 t/s over 2,376 tasks; MTP acceptance 0.65 | 19h single session: 546 tasks, zero truncation, LCP similarity 0.998 |
 
 1M lazy long-session TG by cumulative context: 250–300K 17.62 → 300–350K 17.59 → 350–400K 14.47 → 400–450K 15.20 → 450–500K 13.73 → 500–550K 12.07 t/s. Safe waterline ~550K. Single-generation max 45,633 at 320K full-load tier, 20,209 at 1M lazy tier.
@@ -131,11 +131,9 @@ Median temperature is identical across tiers; the lower power tier only shortens
 | [AI-MAX-395-Mistral-5-Nano](https://github.com/zhuxiangwei/AI-MAX-395-Mistral-5-Nano) | Mistral 5 Nano Ultra on Strata @1M, DMTP5 + Vision |
 | [AI-MAX-395-Inkling2mini](https://github.com/zhuxiangwei/AI-MAX-395-Inkling2mini) | Inkling 2 Mini SQ-20 on Strata @1M, DFlash2 + Vision-v2 |
 | [AI-MAX-395-Muse-Glimmer-1.5-30B](https://github.com/zhuxiangwei/AI-MAX-395-Muse-Glimmer-1.5-30B) | Muse-Glimmer 1.5 30B Q8_0 on Strata @512K, DFlash2 + Vision |
-| [AI-MAX-395-Hy4.1-flash](https://github.com/zhuxiangwei/AI-MAX-395-Hy4.1-flash) | Hy4.1-Flash Q4_K_M on Strata @512K, DFly2.1 + Vision |
+| [AI-MAX-395-Hy4.1-flash](https://github.com/zhuxiangwei/AI-MAX-395-Hy4.1-flash) | Hy4.1-Flash Q5_K_M + BF16 Engram on Strata @512K, 4-tier SSD expert streaming, DFly2.1 + Vision |
 | [AI-MAX-395-Qwen3.8](https://github.com/zhuxiangwei/AI-MAX-395-Qwen3.8) | Qwen3.8-27B Q8 on llama.cpp v1.2.0 @256K, MTP + Vision |
 | [AI-MAX-395-MiniMax-H3](https://github.com/zhuxiangwei/AI-MAX-395-MiniMax-H3) | ComfyUI 0.50.0 + MiniMax H3 / FastH3 v2 video generation |
-
-Retired setups — Hy4-Flash SQ-128, Qwen3.6, and the ASR/TTS voice assistant — are historical and not maintained.
 
 ---
 
